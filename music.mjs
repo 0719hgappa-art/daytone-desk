@@ -53,11 +53,35 @@ function remember(link, title, cover = "") {
   renderHistory();
 }
 
+const clearHistoryBtn = document.createElement("button");
+clearHistoryBtn.id = "clearMusicHistory";
+clearHistoryBtn.type = "button";
+clearHistoryBtn.textContent = "履歴をすべて消去";
+clearHistoryBtn.className = "smallbtn";
+clearHistoryBtn.style.marginTop = "6px";
+clearHistoryBtn.hidden = true;
+$("recentWrap").after(clearHistoryBtn);
+
 function renderHistory() {
   setOptions($("musicRecent"), history, "リンクを選択");
   $("recentWrap").hidden = !history.length;
+  clearHistoryBtn.hidden = !history.length;
 }
 renderHistory();
+
+const clearUrlBtn = document.createElement("button");
+clearUrlBtn.id = "clearMusicURL";
+clearUrlBtn.type = "button";
+clearUrlBtn.textContent = "消去";
+clearUrlBtn.style.flexShrink = "0";
+const urlInput = $("musicURL");
+urlInput.after(clearUrlBtn);
+
+clearUrlBtn.onclick = () => {
+  urlInput.value = "";
+  message("");
+  urlInput.focus();
+};
 
 function showCover(url) {
   const img = $("recordCover");
@@ -225,6 +249,22 @@ function stopPlayer() {
   $("playerFallback").hidden = true;
 }
 
+clearHistoryBtn.onclick = () => {
+  stopPlayer();
+  history = [];
+  current = undefined;
+  try {
+    localStorage.removeItem("desk-music-recent");
+  } catch {}
+  urlInput.value = "";
+  $("recordTransport").hidden = true;
+  showCover("");
+  setCaption("曲・アルバム・プレイリストを選択");
+  renderHistory();
+  message("URLと履歴をすべて消去しました。");
+  urlInput.focus();
+};
+
 function choose(link, title = "", cover = "") {
   let parsed;
   try {
@@ -238,7 +278,7 @@ function choose(link, title = "", cover = "") {
   const saved = history.find(item => item.link === parsed.link);
   const knownTitle = title || (saved?.title && saved.title !== parsed.link ? saved.title : "") || labelFromLink(parsed);
   current = { ...parsed, title: knownTitle, cover };
-  $("musicURL").value = current.link;
+  urlInput.value = current.link;
   displayPlayback(false);
   $("recordTransport").hidden = false;
   setCaption(current.title);
@@ -273,42 +313,3 @@ function playOnDesk() {
   $("frameSlot").replaceChildren(frame);
   displayPlayback(true);
   $("playerNotice").textContent = "再生ボタンはApple Musicプレーヤー内にあります。";
-  requestAnimationFrame(applyPlayerPosition);
-}
-
-function openPicker() {
-  if ($("musicPanel").open) return;
-  if (!deskPlayer.hidden) stopPlayer();
-  message("");
-  $("musicURL").value = current?.link || history[0]?.link || "";
-  $("musicPanel").showModal();
-}
-
-function togglePlayback() {
-  if (!current) {
-    openPicker();
-    return;
-  }
-  if (deskPlayer.hidden) playOnDesk();
-  else stopPlayer();
-}
-
-function selectAndPlay(link, title, cover) {
-  if (choose(link, title, cover)) playOnDesk();
-}
-
-$("musicToggle").onclick = openPicker;
-$("musicClose").onclick = () => $("musicPanel").close();
-$("recordLink").onclick = togglePlayback;
-$("recordTransport").onclick = togglePlayback;
-$("playerFallback").onclick = openPicker;
-$("stopDeskPlayer").onclick = () => {
-  stopPlayer();
-  $("recordLink").focus({ preventScroll: true });
-};
-$("musicForm").onsubmit = e => {
-  e.preventDefault();
-  selectAndPlay($("musicURL").value);
-};
-$("musicRecent").onchange = e => {
-  const t = history.find(x => x.link === e.target.value);

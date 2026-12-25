@@ -1,4 +1,4 @@
-import { parseMusicLink } from "./music-links.mjs";
+import { parseMusicLink } from "./music-links.mjs?v=2";
 
 const $ = id => document.getElementById(id);
 const message = text => {

@@ -1,317 +1,217 @@
-import { parseMusicLink } from "./music-links.mjs?v=2";
+import { parseMusicLink } from "./music-links.mjs?v=3";
 
 const $ = id => document.getElementById(id);
-const message = text => {
-  $("musicStatus").textContent = text;
-};
+const msg = t => { $("musicStatus").textContent = t; };
+const urlInput = $("musicURL");
+const deskPlayer = $("deskPlayer");
+const head = deskPlayer.querySelector(".player-head");
+const headLabel = head.querySelector("span");
 
-let current;
-let minimized = false;
-let playerPos = null;
-let history = [];
+let current, minimized = false, pos = null, history = [];
 try {
-  const saved = JSON.parse(localStorage.getItem("desk-music-recent") || "[]");
-  history = saved
-    .filter(t => {
-      try {
-        return t.link === parseMusicLink(t.link).link && typeof t.title === "string";
-      } catch {
-        return false;
-      }
-    })
+  history = JSON.parse(localStorage.getItem("desk-music-recent") || "[]")
+    .filter(x => { try { return x.link === parseMusicLink(x.link).link && typeof x.title === "string"; } catch { return false; } })
     .slice(0, 8);
 } catch {}
-
 try {
-  const savedPos = JSON.parse(localStorage.getItem("desk-music-pos") || "null");
-  if (savedPos && Number.isFinite(savedPos.left) && Number.isFinite(savedPos.top)) {
-    playerPos = savedPos;
-  }
+  const p = JSON.parse(localStorage.getItem("desk-music-pos") || "null");
+  if (p && Number.isFinite(p.left) && Number.isFinite(p.top)) pos = p;
 } catch {}
 
-function firstHistoryLink() {
-  return history.length ? history.at(0).link : "";
-}
+const clearBtn = document.createElement("button");
+clearBtn.type = "button";
+clearBtn.textContent = "消去";
+clearBtn.style.flexShrink = "0";
+urlInput.after(clearBtn);
+clearBtn.onclick = () => { urlInput.value = ""; msg(""); urlInput.focus(); };
 
-function setOptions(select, items, prompt) {
-  select.replaceChildren(new Option(prompt, ""), ...items.map(t => new Option(t.title, t.link)));
-}
-
-function labelFromLink(parsed) {
-  try {
-    const parts = new URL(parsed.link).pathname.split("/").filter(Boolean);
-    const slug = decodeURIComponent(parts.at(2) || "").replace(/-/g, " ").trim();
-    if (slug && !/^(id)?\d+$/i.test(slug) && !/^pl\./i.test(slug)) return slug;
-  } catch {}
-  if (parsed.kind === "playlist") return "Apple Music プレイリスト";
-  if (parsed.kind === "album") return "Apple Music アルバム";
-  return "Apple Music の曲";
-}
-
-function remember(link, title, cover = "") {
-  const name = title || history.find(t => t.link === link)?.title || link;
-  history = [{ link, title: name, cover }, ...history.filter(t => t.link !== link)].slice(0, 8);
-  try {
-    localStorage.setItem("desk-music-recent", JSON.stringify(history));
-  } catch {}
-  renderHistory();
-}
-
-const clearHistoryBtn = document.createElement("button");
-clearHistoryBtn.id = "clearMusicHistory";
-clearHistoryBtn.type = "button";
-clearHistoryBtn.textContent = "履歴をすべて消去";
-clearHistoryBtn.className = "smallbtn";
-clearHistoryBtn.style.marginTop = "6px";
-clearHistoryBtn.hidden = true;
-$("recentWrap").after(clearHistoryBtn);
-
-function renderHistory() {
-  setOptions($("musicRecent"), history, "リンクを選択");
-  $("recentWrap").hidden = !history.length;
-  clearHistoryBtn.hidden = !history.length;
-}
-renderHistory();
-
-const clearUrlBtn = document.createElement("button");
-clearUrlBtn.id = "clearMusicURL";
-clearUrlBtn.type = "button";
-clearUrlBtn.textContent = "消去";
-clearUrlBtn.style.flexShrink = "0";
-const urlInput = $("musicURL");
-urlInput.after(clearUrlBtn);
-
-clearUrlBtn.onclick = () => {
-  urlInput.value = "";
-  message("");
-  urlInput.focus();
-};
-
-function showCover(url) {
-  const img = $("recordCover");
-  if (url && img.getAttribute("src") === url) return;
-  img.hidden = true;
-  if (url) img.src = url;
-  else img.removeAttribute("src");
-}
-$("recordCover").onload = () => {
-  $("recordCover").hidden = false;
-};
-$("recordCover").onerror = () => {
-  $("recordCover").hidden = true;
-};
-
-const deskPlayer = $("deskPlayer");
-const playerHead = deskPlayer.querySelector(".player-head");
-const headLabel = playerHead.querySelector("span");
-playerHead.style.cursor = "grab";
-playerHead.style.touchAction = "none";
-playerHead.style.userSelect = "none";
-playerHead.style.webkitUserSelect = "none";
-
-if (headLabel) {
-  headLabel.style.overflow = "hidden";
-  headLabel.style.textOverflow = "ellipsis";
-  headLabel.style.whiteSpace = "nowrap";
-  headLabel.style.minWidth = "0";
-  headLabel.style.flex = "1";
-}
+const clearAllBtn = document.createElement("button");
+clearAllBtn.type = "button";
+clearAllBtn.textContent = "履歴をすべて消去";
+clearAllBtn.className = "smallbtn";
+clearAllBtn.style.marginTop = "6px";
+$("recentWrap").after(clearAllBtn);
 
 const miniBtn = document.createElement("button");
-miniBtn.id = "minimizeDeskPlayer";
 miniBtn.type = "button";
 miniBtn.textContent = "縮小";
 miniBtn.style.marginLeft = "auto";
 miniBtn.style.marginRight = "6px";
 miniBtn.style.flexShrink = "0";
-playerHead.insertBefore(miniBtn, $("stopDeskPlayer"));
-
-function syncTitleDisplay(playing = !deskPlayer.hidden) {
-  const activeTitle = current?.title || "Apple Music";
-  if ($("musicTitle")) {
-    $("musicTitle").textContent = playing ? activeTitle : "Apple Music";
-    $("musicTitle").title = playing ? activeTitle : "Apple Music";
-  }
-  if (headLabel) {
-    headLabel.textContent = playing ? activeTitle : "Apple Music";
-    headLabel.title = playing ? activeTitle : "Apple Music";
-  }
+head.insertBefore(miniBtn, $("stopDeskPlayer"));
+head.style.cursor = "grab";
+head.style.touchAction = "none";
+head.style.userSelect = "none";
+head.style.webkitUserSelect = "none";
+if (headLabel) {
+  headLabel.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1";
 }
 
-function setCaption(title) {
-  $("musicCaption").textContent = title;
-  $("musicCaption").title = title;
-  syncTitleDisplay();
+function renderHistory() {
+  $("musicRecent").replaceChildren(new Option("リンクを選択", ""), ...history.map(x => new Option(x.title, x.link)));
+  $("recentWrap").hidden = !history.length;
+  clearAllBtn.hidden = !history.length;
+}
+renderHistory();
+
+function remember(link, title) {
+  const name = title || history.find(x => x.link === link)?.title || link;
+  history = [{ link, title: name, cover: "" }, ...history.filter(x => x.link !== link)].slice(0, 8);
+  try { localStorage.setItem("desk-music-recent", JSON.stringify(history)); } catch {}
+  renderHistory();
 }
 
-function displayPlayback(playing = false) {
+function syncUI(playing) {
+  const t = playing ? (current?.title || "Apple Music") : "Apple Music";
   $("musicCard").classList.toggle("is-playing", playing);
   $("recordTransport").textContent = playing ? "閉じる" : "再生";
-  $("recordLink").setAttribute("aria-label", !current ? "曲を選ぶ" : playing ? "プレーヤーを閉じる" : "デスクで再生");
-  syncTitleDisplay(playing);
+  $("musicTitle").textContent = t;
+  $("musicTitle").title = t;
+  if (headLabel) { headLabel.textContent = t; headLabel.title = t; }
 }
 
-async function fetchAppleTitle(record) {
-  const numericId = record.video || (/^\d+$/.test(record.list) ? record.list : "");
-  if (!numericId) return;
+function labelOf(parsed) {
   try {
-    const host = ["itunes", "apple", "com"].join(".");
-    const res = await fetch(`https://${host}/lookup?id=${encodeURIComponent(numericId)}&country=jp`, {
-      signal: AbortSignal.timeout(7000),
-    });
-    if (!res.ok) return;
-    const json = await res.json();
-    const item = json?.results?.at(0);
-    const resolved = item?.trackName || item?.collectionName || "";
-    if (!resolved || current !== record) return;
-    record.title = resolved;
-    setCaption(resolved);
-    remember(record.link, resolved, record.cover);
+    const slug = decodeURIComponent(new URL(parsed.link).pathname.split("/").filter(Boolean).at(2) || "").replace(/-/g, " ").trim();
+    if (slug && !/^(id)?\d+$/i.test(slug) && !/^pl\./i.test(slug)) return slug;
+  } catch {}
+  return parsed.kind === "playlist" ? "Apple Music プレイリスト" : parsed.kind === "album" ? "Apple Music アルバム" : "Apple Music の曲";
+}
+
+async function fetchTitle(rec) {
+  const id = rec.video || (/^\d+$/.test(rec.list) ? rec.list : "");
+  if (!id) return;
+  try {
+    const r = await fetch("https://" + ["itunes", "apple", "com"].join(".") + "/lookup?id=" + encodeURIComponent(id) + "&country=jp");
+    const j = r.ok ? await r.json() : null;
+    const name = j?.results?.at(0)?.trackName || j?.results?.at(0)?.collectionName || "";
+    if (!name || current !== rec) return;
+    rec.title = name;
+    $("musicCaption").textContent = name;
+    syncUI(!deskPlayer.hidden);
+    remember(rec.link, name);
   } catch {}
 }
 
-function clampPosition(left, top) {
-  const rect = deskPlayer.getBoundingClientRect();
-  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+function clamp(left, top) {
+  const r = deskPlayer.getBoundingClientRect();
   return {
-    left: Math.min(Math.max(8, left), maxLeft),
-    top: Math.min(Math.max(8, top), maxTop),
+    left: Math.min(Math.max(8, left), Math.max(8, window.innerWidth - r.width - 8)),
+    top: Math.min(Math.max(8, top), Math.max(8, window.innerHeight - r.height - 8)),
   };
 }
 
-function applyPlayerPosition() {
-  if (!playerPos || deskPlayer.hidden) return;
-  deskPlayer.style.position = "fixed";
-  deskPlayer.style.right = "auto";
-  deskPlayer.style.bottom = "auto";
-  deskPlayer.style.margin = "0";
-  const clamped = clampPosition(playerPos.left, playerPos.top);
-  deskPlayer.style.left = clamped.left + "px";
-  deskPlayer.style.top = clamped.top + "px";
-  playerPos = clamped;
+function applyPos() {
+  if (!pos || deskPlayer.hidden) return;
+  deskPlayer.style.cssText += ";position:fixed;right:auto;bottom:auto;margin:0";
+  pos = clamp(pos.left, pos.top);
+  deskPlayer.style.left = pos.left + "px";
+  deskPlayer.style.top = pos.top + "px";
 }
 
-function setMinimized(next) {
+function setMini(next) {
   minimized = next;
-  $("frameSlot").hidden = minimized;
-  $("playerNotice").hidden = minimized;
-  if (minimized) $("playerFallback").hidden = true;
-  miniBtn.textContent = minimized ? "戻す" : "縮小";
-  deskPlayer.style.width = minimized ? "240px" : "";
-  applyPlayerPosition();
+  $("frameSlot").hidden = next;
+  $("playerNotice").hidden = next;
+  miniBtn.textContent = next ? "戻す" : "縮小";
+  deskPlayer.style.width = next ? "240px" : "";
+  applyPos();
 }
+miniBtn.onclick = () => setMini(!minimized);
 
-miniBtn.onclick = () => setMinimized(!minimized);
-
-let dragState = null;
-playerHead.addEventListener("pointerdown", e => {
+let drag = null;
+head.addEventListener("pointerdown", e => {
   if (e.target.closest("button")) return;
-  const rect = deskPlayer.getBoundingClientRect();
-  deskPlayer.style.position = "fixed";
-  deskPlayer.style.right = "auto";
-  deskPlayer.style.bottom = "auto";
-  deskPlayer.style.margin = "0";
-  deskPlayer.style.left = rect.left + "px";
-  deskPlayer.style.top = rect.top + "px";
-  dragState = {
-    pointerId: e.pointerId,
-    offsetX: e.clientX - rect.left,
-    offsetY: e.clientY - rect.top,
-  };
-  playerHead.style.cursor = "grabbing";
-  playerHead.setPointerCapture(e.pointerId);
+  const r = deskPlayer.getBoundingClientRect();
+  deskPlayer.style.cssText += ";position:fixed;right:auto;bottom:auto;margin:0;left:" + r.left + "px;top:" + r.top + "px";
+  drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+  head.setPointerCapture(e.pointerId);
 });
-
-playerHead.addEventListener("pointermove", e => {
-  if (!dragState || e.pointerId !== dragState.pointerId) return;
-  const clamped = clampPosition(e.clientX - dragState.offsetX, e.clientY - dragState.offsetY);
-  deskPlayer.style.left = clamped.left + "px";
-  deskPlayer.style.top = clamped.top + "px";
-  playerPos = clamped;
+head.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  pos = clamp(e.clientX - drag.dx, e.clientY - drag.dy);
+  deskPlayer.style.left = pos.left + "px";
+  deskPlayer.style.top = pos.top + "px";
 });
-
-function endDrag(e) {
-  if (!dragState || e.pointerId !== dragState.pointerId) return;
-  dragState = null;
-  playerHead.style.cursor = "grab";
-  if (playerPos) {
-    try {
-      localStorage.setItem("desk-music-pos", JSON.stringify(playerPos));
-    } catch {}
-  }
-}
-playerHead.addEventListener("pointerup", endDrag);
-playerHead.addEventListener("pointercancel", endDrag);
-window.addEventListener("resize", applyPlayerPosition);
+const stopDrag = e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag = null;
+  if (pos) try { localStorage.setItem("desk-music-pos", JSON.stringify(pos)); } catch {}
+};
+head.addEventListener("pointerup", stopDrag);
+head.addEventListener("pointercancel", stopDrag);
 
 function stopPlayer() {
   $("frameSlot").replaceChildren();
   deskPlayer.hidden = true;
-  displayPlayback(false);
   $("playerNotice").textContent = "";
-  $("playerFallback").hidden = true;
+  syncUI(false);
 }
 
-clearHistoryBtn.onclick = () => {
+function choose(link, title = "") {
+  let p;
+  try { p = parseMusicLink(link); } catch (e) { msg(e.message); return false; }
   stopPlayer();
-  history = [];
-  current = undefined;
-  try {
-    localStorage.removeItem("desk-music-recent");
-  } catch {}
-  urlInput.value = "";
-  $("recordTransport").hidden = true;
-  showCover("");
-  setCaption("曲・アルバム・プレイリストを選択");
-  renderHistory();
-  message("URLと履歴をすべて消去しました。");
-  urlInput.focus();
-};
-
-function choose(link, title = "", cover = "") {
-  let parsed;
-  try {
-    parsed = parseMusicLink(link);
-  } catch (e) {
-    message(e.message);
-    return false;
-  }
-  if (current?.link === parsed.link) return true;
-  stopPlayer();
-  const saved = history.find(item => item.link === parsed.link);
-  const knownTitle = title || (saved?.title && saved.title !== parsed.link ? saved.title : "") || labelFromLink(parsed);
-  current = { ...parsed, title: knownTitle, cover };
-  urlInput.value = current.link;
-  displayPlayback(false);
+  const saved = history.find(x => x.link === p.link);
+  const name = title || (saved?.title && saved.title !== p.link ? saved.title : "") || labelOf(p);
+  current = { ...p, title: name };
+  urlInput.value = p.link;
   $("recordTransport").hidden = false;
-  setCaption(current.title);
-  showCover("");
-  remember(current.link, current.title, "");
-  fetchAppleTitle(current);
-  message("");
+  $("musicCaption").textContent = name;
+  syncUI(false);
+  remember(p.link, name);
+  fetchTitle(current);
+  msg("");
   return true;
 }
 
-function playOnDesk() {
+function play() {
   if (!current) return;
   stopPlayer();
   if ($("musicPanel").open) $("musicPanel").close();
   deskPlayer.hidden = false;
-  setMinimized(false);
-  $("stopDeskPlayer").focus({ preventScroll: true });
+  setMini(false);
+  const f = document.createElement("iframe");
+  f.title = "Apple Music プレーヤー";
+  f.allow = "autoplay *; encrypted-media *; fullscreen *; clipboard-write";
+  f.sandbox = "allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation";
+  f.style.cssText = "width:100%;max-width:660px;height:" + (current.kind === "song" || current.video ? "150px" : "240px") + ";border:0;border-radius:10px";
+  f.src = current.embed;
+  $("frameSlot").replaceChildren(f);
+  syncUI(true);
+  $("playerNotice").textContent = "再生ボタンはApple Musicプレーヤー内にあります。";
+  requestAnimationFrame(applyPos);
+}
 
-  const isSingleTrack = current.kind === "song" || Boolean(current.video);
-  const frame = document.createElement("iframe");
-  frame.title = "Apple Music プレーヤー";
-  frame.allow = "autoplay *; encrypted-media *; fullscreen *; clipboard-write";
-  frame.sandbox = "allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation";
-  frame.style.width = "100%";
-  frame.style.maxWidth = "660px";
-  frame.style.height = isSingleTrack ? "150px" : "240px";
-  frame.style.overflow = "hidden";
-  frame.style.border = "0";
-  frame.style.borderRadius = "10px";
-  frame.src = current.embed;
+const openPicker = () => {
+  if (!deskPlayer.hidden) stopPlayer();
+  msg("");
+  urlInput.value = current?.link || history.at(0)?.link || "";
+  if (!$("musicPanel").open) $("musicPanel").showModal();
+};
 
-  $("frameSlot").replaceChildren(frame);
+clearAllBtn.onclick = () => {
+  stopPlayer();
+  history = [];
+  current = undefined;
+  try { localStorage.removeItem("desk-music-recent"); } catch {}
+  urlInput.value = "";
+  $("recordTransport").hidden = true;
+  $("musicCaption").textContent = "曲・アルバム・プレイリストを選択";
+  renderHistory();
+  msg("URLと履歴をすべて消去しました。");
+  urlInput.focus();
+};
+
+$("musicToggle").onclick = openPicker;
+$("musicClose").onclick = () => $("musicPanel").close();
+$("recordLink").onclick = () => current ? (deskPlayer.hidden ? play() : stopPlayer()) : openPicker();
+$("recordTransport").onclick = () => current ? (deskPlayer.hidden ? play() : stopPlayer()) : openPicker();
+$("stopDeskPlayer").onclick = stopPlayer;
+$("musicForm").onsubmit = e => { e.preventDefault(); if (choose(urlInput.value)) play(); };
+$("musicRecent").onchange = e => {
+  const t = history.find(x => x.link === e.target.value);
+  if (t && choose(t.link, t.title === t.link ? "" : t.title)) play();
+};
+$("accountDetails").hidden = true;
+if (history.length) choose(history.at(0).link);

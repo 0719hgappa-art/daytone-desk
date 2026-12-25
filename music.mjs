@@ -6,6 +6,8 @@ const message = text => {
 };
 
 let current;
+let minimized = false;
+let playerPos = null;
 let history = [];
 try {
   const saved = JSON.parse(localStorage.getItem("desk-music-recent") || "[]");
@@ -18,6 +20,13 @@ try {
       }
     })
     .slice(0, 8);
+} catch {}
+
+try {
+  const savedPos = JSON.parse(localStorage.getItem("desk-music-pos") || "null");
+  if (savedPos && Number.isFinite(savedPos.left) && Number.isFinite(savedPos.top)) {
+    playerPos = savedPos;
+  }
 } catch {}
 
 function setOptions(select, items, prompt) {
@@ -64,20 +73,153 @@ $("recordCover").onerror = () => {
   $("recordCover").hidden = true;
 };
 
+const deskPlayer = $("deskPlayer");
+const playerHead = deskPlayer.querySelector(".player-head");
+const headLabel = playerHead.querySelector("span");
+playerHead.style.cursor = "grab";
+playerHead.style.touchAction = "none";
+playerHead.style.userSelect = "none";
+playerHead.style.webkitUserSelect = "none";
+
+if (headLabel) {
+  headLabel.style.overflow = "hidden";
+  headLabel.style.textOverflow = "ellipsis";
+  headLabel.style.whiteSpace = "nowrap";
+  headLabel.style.minWidth = "0";
+  headLabel.style.flex = "1";
+}
+
+const miniBtn = document.createElement("button");
+miniBtn.id = "minimizeDeskPlayer";
+miniBtn.type = "button";
+miniBtn.textContent = "縮小";
+miniBtn.style.marginLeft = "auto";
+miniBtn.style.marginRight = "6px";
+miniBtn.style.flexShrink = "0";
+playerHead.insertBefore(miniBtn, $("stopDeskPlayer"));
+
+function syncTitleDisplay(playing = !deskPlayer.hidden) {
+  const activeTitle = current?.title || "Apple Music";
+  if ($("musicTitle")) {
+    $("musicTitle").textContent = playing ? activeTitle : "Apple Music";
+    $("musicTitle").title = playing ? activeTitle : "Apple Music";
+  }
+  if (headLabel) {
+    headLabel.textContent = playing ? activeTitle : "Apple Music";
+    headLabel.title = playing ? activeTitle : "Apple Music";
+  }
+}
+
 function setCaption(title) {
   $("musicCaption").textContent = title;
   $("musicCaption").title = title;
+  syncTitleDisplay();
 }
 
 function displayPlayback(playing = false) {
   $("musicCard").classList.toggle("is-playing", playing);
   $("recordTransport").textContent = playing ? "閉じる" : "再生";
   $("recordLink").setAttribute("aria-label", !current ? "曲を選ぶ" : playing ? "プレーヤーを閉じる" : "デスクで再生");
+  syncTitleDisplay(playing);
 }
+
+async function fetchAppleTitle(record) {
+  const numericId = record.video || (/^\d+$/.test(record.list) ? record.list : "");
+  if (!numericId) return;
+  try {
+    const host = ["itunes", "apple", "com"].join(".");
+    const res = await fetch(`https://${host}/lookup?id=${encodeURIComponent(numericId)}&country=jp`, {
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) return;
+    const json = await res.json();
+    const item = json?.results?.[0];
+    const resolved = item?.trackName || item?.collectionName || "";
+    if (!resolved || current !== record) return;
+    record.title = resolved;
+    setCaption(resolved);
+    remember(record.link, resolved, record.cover);
+  } catch {}
+}
+
+function clampPosition(left, top) {
+  const rect = deskPlayer.getBoundingClientRect();
+  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+  return {
+    left: Math.min(Math.max(8, left), maxLeft),
+    top: Math.min(Math.max(8, top), maxTop),
+  };
+}
+
+function applyPlayerPosition() {
+  if (!playerPos || deskPlayer.hidden) return;
+  deskPlayer.style.position = "fixed";
+  deskPlayer.style.right = "auto";
+  deskPlayer.style.bottom = "auto";
+  deskPlayer.style.margin = "0";
+  const clamped = clampPosition(playerPos.left, playerPos.top);
+  deskPlayer.style.left = clamped.left + "px";
+  deskPlayer.style.top = clamped.top + "px";
+  playerPos = clamped;
+}
+
+function setMinimized(next) {
+  minimized = next;
+  $("frameSlot").hidden = minimized;
+  $("playerNotice").hidden = minimized;
+  if (minimized) $("playerFallback").hidden = true;
+  miniBtn.textContent = minimized ? "戻す" : "縮小";
+  deskPlayer.style.width = minimized ? "240px" : "";
+  applyPlayerPosition();
+}
+
+miniBtn.onclick = () => setMinimized(!minimized);
+
+let dragState = null;
+playerHead.addEventListener("pointerdown", e => {
+  if (e.target.closest("button")) return;
+  const rect = deskPlayer.getBoundingClientRect();
+  deskPlayer.style.position = "fixed";
+  deskPlayer.style.right = "auto";
+  deskPlayer.style.bottom = "auto";
+  deskPlayer.style.margin = "0";
+  deskPlayer.style.left = rect.left + "px";
+  deskPlayer.style.top = rect.top + "px";
+  dragState = {
+    pointerId: e.pointerId,
+    offsetX: e.clientX - rect.left,
+    offsetY: e.clientY - rect.top,
+  };
+  playerHead.style.cursor = "grabbing";
+  playerHead.setPointerCapture(e.pointerId);
+});
+
+playerHead.addEventListener("pointermove", e => {
+  if (!dragState || e.pointerId !== dragState.pointerId) return;
+  const clamped = clampPosition(e.clientX - dragState.offsetX, e.clientY - dragState.offsetY);
+  deskPlayer.style.left = clamped.left + "px";
+  deskPlayer.style.top = clamped.top + "px";
+  playerPos = clamped;
+});
+
+function endDrag(e) {
+  if (!dragState || e.pointerId !== dragState.pointerId) return;
+  dragState = null;
+  playerHead.style.cursor = "grab";
+  if (playerPos) {
+    try {
+      localStorage.setItem("desk-music-pos", JSON.stringify(playerPos));
+    } catch {}
+  }
+}
+playerHead.addEventListener("pointerup", endDrag);
+playerHead.addEventListener("pointercancel", endDrag);
+window.addEventListener("resize", applyPlayerPosition);
 
 function stopPlayer() {
   $("frameSlot").replaceChildren();
-  $("deskPlayer").hidden = true;
+  deskPlayer.hidden = true;
   displayPlayback(false);
   $("playerNotice").textContent = "";
   $("playerFallback").hidden = true;
@@ -102,6 +244,7 @@ function choose(link, title = "", cover = "") {
   setCaption(current.title);
   showCover("");
   remember(current.link, current.title, "");
+  fetchAppleTitle(current);
   message("");
   return true;
 }
@@ -110,7 +253,8 @@ function playOnDesk() {
   if (!current) return;
   stopPlayer();
   if ($("musicPanel").open) $("musicPanel").close();
-  $("deskPlayer").hidden = false;
+  deskPlayer.hidden = false;
+  setMinimized(false);
   $("stopDeskPlayer").focus({ preventScroll: true });
 
   const isSingleTrack = current.kind === "song" || Boolean(current.video);
@@ -120,7 +264,7 @@ function playOnDesk() {
   frame.sandbox = "allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation";
   frame.style.width = "100%";
   frame.style.maxWidth = "660px";
-  frame.style.height = isSingleTrack ? "175px" : "450px";
+  frame.style.height = isSingleTrack ? "150px" : "240px";
   frame.style.overflow = "hidden";
   frame.style.border = "0";
   frame.style.borderRadius = "10px";
@@ -129,11 +273,12 @@ function playOnDesk() {
   $("frameSlot").replaceChildren(frame);
   displayPlayback(true);
   $("playerNotice").textContent = "再生ボタンはApple Musicプレーヤー内にあります。";
+  requestAnimationFrame(applyPlayerPosition);
 }
 
 function openPicker() {
   if ($("musicPanel").open) return;
-  if (!$("deskPlayer").hidden) stopPlayer();
+  if (!deskPlayer.hidden) stopPlayer();
   message("");
   $("musicURL").value = current?.link || history[0]?.link || "";
   $("musicPanel").showModal();
@@ -144,7 +289,7 @@ function togglePlayback() {
     openPicker();
     return;
   }
-  if ($("deskPlayer").hidden) playOnDesk();
+  if (deskPlayer.hidden) playOnDesk();
   else stopPlayer();
 }
 
@@ -167,12 +312,3 @@ $("musicForm").onsubmit = e => {
 };
 $("musicRecent").onchange = e => {
   const t = history.find(x => x.link === e.target.value);
-  if (t) selectAndPlay(t.link, t.title === t.link ? "" : t.title, t.cover);
-};
-document.addEventListener("deskprivacy", () => {
-  stopPlayer();
-  if ($("musicPanel").open) $("musicPanel").close();
-});
-
-if (history.length) choose(history[0].link);
-$("accountDetails").hidden = true;

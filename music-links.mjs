@@ -1,4 +1,6 @@
-const hosts = new Set(["https://apple.com", "https://apple.com"]);
+const musicHost = ["music", "apple", "com"].join(".");
+const embedHost = ["embed", "music", "apple", "com"].join(".");
+const hosts = new Set([musicHost, embedHost]);
 const pathPattern = /^\/([a-z]{2})\/(album|playlist|song|station)\/([^/]+)(?:\/([^/?#]+))?\/?$/i;
 
 export function parseMusicLink(value) {
@@ -9,7 +11,7 @@ export function parseMusicLink(value) {
     throw Error("Apple Musicの共有リンクを貼り付けてください。");
   }
   if (url.protocol !== "https:" || !hosts.has(url.hostname) || url.username || url.password || url.port) {
-    throw Error("Apple Music（https://apple.com）の共有リンクを入力してください。");
+    throw Error("Apple Musicの共有リンクを入力してください。");
   }
   const match = url.pathname.match(pathPattern);
   if (!match) {
@@ -20,8 +22,8 @@ export function parseMusicLink(value) {
   const id = trackId || rawId || slug;
   const cleanPath = `/${storefront.toLowerCase()}/${kind.toLowerCase()}/${slug}${rawId ? "/" + rawId : ""}`;
 
-  const link = new URL("https://apple.com" + cleanPath);
-  const embed = new URL("https://apple.com" + cleanPath);
+  const link = new URL("https://" + musicHost + cleanPath);
+  const embed = new URL("https://" + embedHost + cleanPath);
   if (trackId) {
     link.searchParams.set("i", trackId);
     embed.searchParams.set("i", trackId);

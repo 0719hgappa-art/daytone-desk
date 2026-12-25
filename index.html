@@ -20,15 +20,15 @@
 </div><section class="card music-card" id="musicCard" aria-labelledby="musicTitle">
 <div class="music-bar record-bar">
 <button type="button" class="record-disc" id="recordLink" aria-label="曲を選ぶ"><span class="record-label"><img id="recordCover" alt="" hidden></span></button>
-<div class="music-title"><h2 id="musicTitle">YouTube Music</h2><small id="musicCaption">曲・プレイリストを選択</small></div>
+<div class="music-title"><h2 id="musicTitle">Apple Music</h2><small id="musicCaption">曲・アルバム・プレイリストを選択</small></div>
 <span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><button id="recordTransport" type="button" hidden>再生</button><button id="musicToggle" aria-haspopup="dialog" aria-controls="musicPanel">選曲</button>
 </div></section>
 <nav aria-label="操作"><button id="add"><i data-icon="plus"></i>タスク追加</button><button id="voice"><i data-icon="mic"></i>ボイスメモ</button><button id="docs"><i data-icon="folder"></i>会議資料</button></nav>
 </main><dialog id="musicPanel" aria-labelledby="musicDialogTitle">
 <div class="row modalhead"><h2 id="musicDialogTitle">曲を選ぶ</h2><button type="button" id="musicClose" class="close" aria-label="閉じる">×</button></div>
-<div class="music-control"><form id="musicForm"><label class="field" for="musicURL">曲・プレイリストの共有リンク</label><div class="input-row"><input id="musicURL" type="url" inputmode="url" autocomplete="off" placeholder="https://music.youtube.com/…" required><button type="submit" class="primaryaction">再生</button></div></form>
+<div class="music-control"><form id="musicForm"><label class="field" for="musicURL">曲・アルバム・プレイリストの共有リンク</label><div class="input-row"><input id="musicURL" type="url" inputmode="url" autocomplete="off" placeholder="Apple Musicの共有リンクを貼り付け" required><button type="submit" class="primaryaction">再生</button></div></form>
 <label class="field" id="recentWrap" hidden>最近使ったリンク<select id="musicRecent"></select></label>
-<details id="accountDetails"><summary>自分のプレイリストを取得</summary><p class="note">YouTube Data API v3 を有効にしたウェブ用クライアントIDで、所有するプレイリストを読み込みます。</p><label class="field">Google OAuth クライアントID<input type="text" id="musicClient" autocapitalize="none" spellcheck="false" placeholder="…apps.googleusercontent.com"></label><button id="libraryButton" class="secondary">YouTubeに接続</button><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">API設定</a><label id="libraryWrap" class="field" hidden>自分のプレイリスト<select id="librarySelect"></select></label><button id="moreLists" hidden>さらに読み込む</button><button id="disconnectMusic" hidden>接続を終了</button></details>
+<details id="accountDetails" hidden><summary>自分のプレイリストを取得</summary><p class="note"></p><label class="field">Google OAuth クライアントID<input type="text" id="musicClient" autocapitalize="none" spellcheck="false" placeholder=""></label><button id="libraryButton" class="secondary">接続</button><a href="#" target="_blank" rel="noopener">API設定</a><label id="libraryWrap" class="field" hidden>自分のプレイリスト<select id="librarySelect"></select></label><button id="moreLists" hidden>さらに読み込む</button><button id="disconnectMusic" hidden>接続を終了</button></details>
 
 <p id="musicStatus" role="status"></p></div></dialog>
 <aside id="deskPlayer" aria-label="YouTube ミニプレーヤー" hidden>

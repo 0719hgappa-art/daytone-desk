@@ -29,6 +29,10 @@ try {
   }
 } catch {}
 
+function firstHistoryLink() {
+  return history.length ? history.at(0).link : "";
+}
+
 function setOptions(select, items, prompt) {
   select.replaceChildren(new Option(prompt, ""), ...items.map(t => new Option(t.title, t.link)));
 }
@@ -36,7 +40,7 @@ function setOptions(select, items, prompt) {
 function labelFromLink(parsed) {
   try {
     const parts = new URL(parsed.link).pathname.split("/").filter(Boolean);
-    const slug = decodeURIComponent(parts[2] || "").replace(/-/g, " ").trim();
+    const slug = decodeURIComponent(parts.at(2) || "").replace(/-/g, " ").trim();
     if (slug && !/^(id)?\d+$/i.test(slug) && !/^pl\./i.test(slug)) return slug;
   } catch {}
   if (parsed.kind === "playlist") return "Apple Music プレイリスト";
@@ -157,7 +161,7 @@ async function fetchAppleTitle(record) {
     });
     if (!res.ok) return;
     const json = await res.json();
-    const item = json?.results?.[0];
+    const item = json?.results?.at(0);
     const resolved = item?.trackName || item?.collectionName || "";
     if (!resolved || current !== record) return;
     record.title = resolved;
@@ -311,5 +315,3 @@ function playOnDesk() {
   frame.src = current.embed;
 
   $("frameSlot").replaceChildren(frame);
-  displayPlayback(true);
-  $("playerNotice").textContent = "再生ボタンはApple Musicプレーヤー内にあります。";
